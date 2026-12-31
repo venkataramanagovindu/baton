@@ -1,0 +1,22 @@
+[project]
+name = "baton"
+version = "0.1.0"
+description = "One app that shares memory across AIs and hands work between them."
+readme = "README.md"
+requires-python = ">=3.12"
+dependencies = [
+    "anthropic>=2.25.0",
+    "python-dotenv>=1.2.5",
+]
+
+[project.scripts]
+baton = "baton.first_call:main"
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[dependency-groups]
+dev = [
+    "pytest>=9.2.0",
+]
