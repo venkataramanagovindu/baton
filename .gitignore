@@ -222,5 +222,5 @@ __marimo__/
 # Streamlit
 .streamlit/secrets.toml
 
-# Baton's saved memory: it can hold private chats
+# Baton's first memory file, from before it moved to Postgres: it can hold private chats
 /data/

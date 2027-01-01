@@ -29,9 +29,10 @@ uv run baton "What is RAG?"
 
 The first run also downloads Python and the packages.
 
-Then try the memory:
+Then try the memory. It lives in a Postgres database that runs in [Docker Desktop](https://www.docker.com/products/docker-desktop/), so open that first:
 
 ```bash
+docker compose up -d --wait
 uv run baton-memory build
 uv run baton-memory search "Which database did we pick, and why?"
 uv run baton-memory ask "Which database did we pick, and why?"
@@ -39,13 +40,15 @@ uv run baton-memory ask "Which database did we pick, and why?"
 
 `build` downloads a 65 MB embedding model the first time. `build` and `search` run on your machine and cost nothing. Only `ask` calls Claude.
 
+`docker compose stop` stops the database and keeps the memory. `docker compose down --volumes` deletes the memory too.
+
 ## Test
 
 ```bash
 uv run pytest
 ```
 
-The tests use a fake Claude and a fake embedding model, so they need no key or download and cost nothing.
+The tests use a fake Claude and a fake embedding model, so they need no key or model download and cost nothing. The search tests use the local database and are skipped when it is not running.
 
 ## How the call works
 
@@ -67,4 +70,17 @@ The code is in [`src/baton/memory.py`](src/baton/memory.py), in this order.
 
 Search always returns the closest chunks, even when nothing in memory fits. Ask `search "What is my dog called?"` to see it. That is why the system prompt tells Claude to say when the notes do not hold the answer.
 
-Memory is saved in `data/memory.json` for now, which Git ignores. It will move to Postgres with pgvector, which does the same comparison inside the database.
+### Inside Postgres
+
+[pgvector](https://github.com/pgvector/pgvector) is an extension that lets Postgres store and compare embeddings. It adds two things that Baton uses:
+
+- **A column type:** `vector(384)` holds one embedding, so each row keeps a chunk's text and its numbers together.
+- **An operator:** `a <=> b` is the cosine distance between two vectors. Search is then ordinary SQL: `ORDER BY embedding <=> question LIMIT 3`.
+
+To look at the table yourself:
+
+```bash
+docker compose exec db psql -U baton -c "SELECT id, title, left(embedding::text, 50) AS embedding FROM chunks"
+```
+
+There is no index on the embeddings yet. Postgres compares the question with every row, which is exact and quick at this size. A large memory would add an HNSW index, which is faster but can miss a close match now and then.
