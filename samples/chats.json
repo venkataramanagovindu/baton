@@ -1,0 +1,51 @@
+[
+  {
+    "source": "ChatGPT",
+    "title": "Storage for Pantry Pal",
+    "date": "2026-11-03",
+    "messages": [
+      {"role": "user", "text": "Pantry Pal needs to store recipes, ingredients and who owns what. Postgres or MongoDB?"},
+      {"role": "assistant", "text": "Go with Postgres. Recipes, ingredients and users are all linked to each other, and joins make those links easy to query. MongoDB would push that work into your code."},
+      {"role": "user", "text": "OK, Postgres it is. How should I model quantities like 'a pinch'?"},
+      {"role": "assistant", "text": "Store an optional number, an optional unit and the original text. '200 g flour' fills all three. 'A pinch of salt' keeps only the text, so nothing is lost."}
+    ]
+  },
+  {
+    "source": "ChatGPT",
+    "title": "Pantry Pal launch budget",
+    "date": "2026-11-09",
+    "messages": [
+      {"role": "user", "text": "I can spend 25 dollars a month on Pantry Pal at most. What should that cover?"},
+      {"role": "assistant", "text": "Keep 10 dollars for a small server, 10 for the AI calls and 5 spare. Set a hard spending limit on the AI account so a bug cannot run up a bill."}
+    ]
+  },
+  {
+    "source": "Claude",
+    "title": "Pantry Pal login bug",
+    "date": "2026-11-15",
+    "messages": [
+      {"role": "user", "text": "People get signed out of Pantry Pal every few minutes. Where do I look?"},
+      {"role": "assistant", "text": "Your access token expires after five minutes and the app never asks for a new one.\n\nCall the refresh endpoint when a request returns 401, then repeat the original request once. If the refresh fails too, send the person to the sign-in page.\n\nMake sure that only one refresh runs at a time. When several requests fail together, let them all wait for the same refresh."},
+      {"role": "user", "text": "That fixed it. Should tokens live in localStorage?"},
+      {"role": "assistant", "text": "No. Any script on the page can read localStorage. Put the refresh token in an HttpOnly cookie and keep the access token in memory."}
+    ]
+  },
+  {
+    "source": "Claude",
+    "title": "Trip to Lisbon",
+    "date": "2026-11-21",
+    "messages": [
+      {"role": "user", "text": "Three days in Lisbon in March with my sister, who uses a wheelchair. Any tips?"},
+      {"role": "assistant", "text": "Stay in Baixa or Parque das Nações, which are flat. Avoid Alfama's steep cobbled lanes. The Oceanário has step-free access, and March is mild but often rainy."}
+    ]
+  },
+  {
+    "source": "ChatGPT",
+    "title": "Sourdough keeps failing",
+    "date": "2026-11-28",
+    "messages": [
+      {"role": "user", "text": "My sourdough comes out flat and dense every time. What am I doing wrong?"},
+      {"role": "assistant", "text": "Your starter is probably not active enough. Feed it twice a day until it doubles within six hours, then bake. A cold kitchen also slows the rise, so give the dough longer."}
+    ]
+  }
+]
