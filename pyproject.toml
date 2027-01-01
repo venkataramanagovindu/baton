@@ -8,6 +8,8 @@ dependencies = [
     "anthropic>=2.25.0",
     "fastembed>=0.10.1",
     "numpy>=2.6.0",
+    "pgvector>=0.5.1",
+    "psycopg[binary]>=3.3.11",
     "python-dotenv>=1.2.5",
 ]
 

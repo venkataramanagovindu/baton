@@ -8,6 +8,9 @@ uv run baton-memory ask "question"        give those chunks to Claude and get an
 import json
 import sys
 
+import psycopg
+from dotenv import load_dotenv
+
 from baton import memory
 from baton.first_call import print_reply, send_question
 
@@ -30,18 +33,30 @@ def main() -> None:
     command, question = (sys.argv + ["", ""])[1], " ".join(sys.argv[2:])
     if command not in ("build", "search", "ask") or (command != "build" and not question):
         sys.exit(__doc__.strip())
-    if command != "build" and not memory.MEMORY_FILE.exists():
+
+    load_dotenv()  # .env may hold a DATABASE_URL.
+    try:
+        conn = memory.connect()
+    except psycopg.OperationalError as error:
+        sys.exit(
+            "Could not reach the database. Open Docker Desktop, then run: "
+            f"docker compose up -d --wait\n\nDetails: {error}"
+        )
+
+    with conn:
+        embed = memory.load_embedder()
+
+        if command == "build":
+            chats = json.loads(memory.SAMPLE_CHATS.read_text(encoding="utf-8"))
+            chunks = memory.build(conn, chats, embed)
+            print(f"Saved {len(chunks)} chunks from {len(chats)} chats to Postgres.")
+            return
+
+        results = memory.search(conn, question, embed)
+
+    if not results:
         sys.exit("Memory is empty. Run this first: uv run baton-memory build")
 
-    embed = memory.load_embedder()
-
-    if command == "build":
-        chats = json.loads(memory.SAMPLE_CHATS.read_text(encoding="utf-8"))
-        chunks = memory.build(chats, embed)
-        print(f"Saved {len(chunks)} chunks from {len(chats)} chats to {memory.MEMORY_FILE}")
-        return
-
-    results = memory.search(question, embed)
     print("Closest chunks in memory:")
     for score, chunk in results:
         first_line = chunk.text.splitlines()[0]

@@ -1,6 +1,11 @@
-"""Tests that use a fake embedding model, so they need no download."""
+"""Tests that use a fake embedding model, so they need no download.
+
+The search tests need the local database. They are skipped when it is not running.
+"""
 
 import numpy as np
+import psycopg
+import pytest
 
 from baton import memory
 from baton.memory_cli import build_prompt
@@ -8,11 +13,25 @@ from baton.memory_cli import build_prompt
 TOPICS = [("database", "postgres"), ("bread", "sourdough"), ("holiday", "lisbon")]
 
 
+@pytest.fixture
+def conn(monkeypatch):
+    """A connection that undoes everything at the end, so your own memory is left alone."""
+    monkeypatch.delenv("DATABASE_URL", raising=False)  # Never test on a hosted database.
+    try:
+        conn = memory.connect()
+    except psycopg.OperationalError:
+        pytest.skip("The database is not running. Start it with: docker compose up -d --wait")
+    with conn, conn.transaction(force_rollback=True):
+        yield conn
+
+
 def fake_embed(texts: list[str]) -> np.ndarray:
-    """One number per topic. A real model learns such directions from lots of text."""
-    return np.array(
-        [[0.01 + sum(word in text.lower() for word in topic) for topic in TOPICS] for text in texts]
-    )
+    """One number per topic, then zeros. A real model learns its 384 from lots of text."""
+    vectors = np.zeros((len(texts), 384), dtype=np.float32)
+    for row, text in zip(vectors, texts):
+        for column, topic in enumerate(TOPICS):
+            row[column] = 0.01 + sum(word in text.lower() for word in topic)
+    return vectors
 
 
 def chat(title: str, *texts: str) -> dict:
@@ -37,14 +56,29 @@ def test_long_replies_are_split_without_losing_words():
     assert " ".join(c.text for c in chunks).split() == f"user: Q assistant: {reply}".split()
 
 
-def test_search_finds_meaning_without_shared_words(tmp_path):
-    path = tmp_path / "memory.json"
+def test_search_finds_meaning_without_shared_words(conn):
     chats = [chat("Baking", "My sourdough is flat"), chat("Storage", "Postgres it is")]
-    memory.build(chats, fake_embed, path)
+    memory.build(conn, chats, fake_embed)
 
-    results = memory.search("Which database?", fake_embed, path, top_k=1)
+    results = memory.search(conn, "Which database?", fake_embed, top_k=1)
 
     assert [chunk.title for _, chunk in results] == ["Storage"]
+
+
+def test_building_again_replaces_the_old_memory(conn):
+    memory.build(conn, [chat("Old", "Lisbon")], fake_embed)
+    memory.build(conn, [chat("New", "Lisbon")], fake_embed)
+
+    results = memory.search(conn, "holiday", fake_embed)
+
+    assert [chunk.title for _, chunk in results] == ["New"]
+
+
+def test_search_skips_chunks_from_another_embedding_model(conn):
+    memory.build(conn, [chat("Trip", "Lisbon")], fake_embed)
+    conn.execute("UPDATE chunks SET embedding_model = 'another-model'")
+
+    assert memory.search(conn, "holiday", fake_embed) == []
 
 
 def test_prompt_holds_notes_and_question():

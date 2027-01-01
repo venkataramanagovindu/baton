@@ -1,0 +1,20 @@
+# Postgres with the pgvector extension, for local use.
+# Start it with:  docker compose up -d --wait
+services:
+  db:
+    image: pgvector/pgvector:pg18-trixie
+    environment:
+      POSTGRES_USER: baton
+      POSTGRES_PASSWORD: baton # Fine here: the port below is open to this computer only.
+      POSTGRES_DB: baton
+    ports:
+      - "127.0.0.1:5433:5432" # 5433, in case another Postgres already uses 5432.
+    volumes:
+      - memory:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "baton"]
+      interval: 2s
+      retries: 30
+
+volumes:
+  memory:
